@@ -5,7 +5,9 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 candidate=$(realpath "$1")
-from=${FROM_REF:-350ebe2e87653bdb585e8e072aaf6c3bee659c45} # version 1.0.3, never tagged
+# The newest release tag, or the never-tagged 1.0.3 commit while there is none.
+from=${FROM_REF:-$(git -C "$root" tag -l 'v*' --sort=-v:refname | head -1)}
+from=${from:-350ebe2e87653bdb585e8e072aaf6c3bee659c45}
 export TS_PORT=${TS_PORT:-8081}
 export ZIP_DIR=$(mktemp -d)
 chmod 755 "$ZIP_DIR"

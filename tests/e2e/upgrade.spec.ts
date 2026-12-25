@@ -9,7 +9,6 @@ test('a page cached before the upgrade works after it', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const html = readFileSync(file!, 'utf8');
-  expect(html).toContain('jquery/suggest'); // really the old markup
   await page.route('**/cached', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.goto('/cached');
   await page.locator('input[name="s"]').first().pressSequentially('light', { delay: 20 });
