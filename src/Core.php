@@ -16,7 +16,7 @@ class Core {
 	const BASENAME = 'search-suggest';
 
 	/** @var string VERSION Keep equal to the plugin header. Invalidates cached assets. */
-	const VERSION = '1.0.4';
+	const VERSION = '2.0.0';
 
 	/** @var int MIN_CHARS Shortest query that returns suggestions. */
 	const MIN_CHARS = 3;
