@@ -288,7 +288,7 @@ test.describe('widget behaviour', () => {
     ['winter', 'Winter sale -50% off', 'winter-sale-50-off'],
     ['sale -50', 'Winter sale -50% off', 'winter-sale-50-off'],
   ]) {
-    test(`title with special characters: ${title}`, async ({ page }) => {
+    test(`title with special characters: ${title}, typing ${typed}`, async ({ page }) => {
       const t = watch(page);
       await page.goto('/');
       await type(page, typed);
