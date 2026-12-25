@@ -5,24 +5,31 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 candidate=$(realpath "$1")
-# The newest release tag, or the never-tagged 1.0.3 commit while there is none.
-from=${FROM_REF:-$(git -C "$root" tag -l 'v*' --sort=-v:refname | head -1)}
-from=${from:-350ebe2e87653bdb585e8e072aaf6c3bee659c45}
 export TS_PORT=${TS_PORT:-8081}
 export ZIP_DIR=$(mktemp -d)
 chmod 755 "$ZIP_DIR"
+version_of() { unzip -p "$1" ts-search-suggest/ts-search-suggest.php | sed -n 's/^ \* Version: *//p'; }
+new=$(version_of "$candidate")
+# Previous release: the newest release tag below the candidate, else the never-tagged 1.0.3.
+from=${FROM_REF:-}
+if [[ -z $from ]]; then
+  for t in $(git -C "$root" tag -l 'v*' --sort=-v:refname); do
+    [[ $t =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && ${t#v} != "$new" ]] || continue
+    if [[ $(printf '%s\n%s\n' "${t#v}" "$new" | sort -V | head -1) == "${t#v}" ]]; then from=$t; break; fi
+  done
+fi
+from=${from:-350ebe2e87653bdb585e8e072aaf6c3bee659c45}
 git -C "$root" archive --format=zip --prefix=ts-search-suggest/ -o "$ZIP_DIR/previous.zip" "$from"
 cp "$candidate" "$ZIP_DIR/candidate.zip"
 chmod 644 "$ZIP_DIR"/*.zip
-version_of() { unzip -p "$ZIP_DIR/$1" ts-search-suggest/ts-search-suggest.php | sed -n 's/^ \* Version: *//p'; }
-old=$(version_of previous.zip)
-new=$(version_of candidate.zip)
+old=$(version_of "$ZIP_DIR/previous.zip")
 
 dc() { docker compose -f "$root/tests/env/compose.rehearse.yaml" "$@"; }
 wp() { dc run --rm -T cli wp "$@"; }
 cleanup() { dc down -v >/dev/null 2>&1 || true; rm -rf "$ZIP_DIR"; }
 trap cleanup EXIT
 die() { echo "REHEARSAL FAILED: $*" >&2; exit 1; }
+[[ $old != "$new" ]] || die "previous and candidate are both $new"
 installed() { wp plugin get ts-search-suggest --field=version 2>/dev/null; }
 home() { curl -fsS "http://localhost:$TS_PORT/"; }
 settings() { wp option get ts_search_suggest_excluded_post_types --format=json; wp option get ts_search_suggest_suggest_delay; }
@@ -79,9 +86,12 @@ check() {
   [[ $(settings) == "$before" ]] || die "settings changed after $2"
   home >/dev/null || die "site broke after $2"
 }
-wp plugin install /opt/zips/candidate.zip --force >/dev/null && check "$new" upgrade
-wp plugin install /opt/zips/previous.zip --force >/dev/null && check "$old" rollback
-wp plugin install /opt/zips/candidate.zip --force >/dev/null && check "$new" re-upgrade
+wp plugin install /opt/zips/candidate.zip --force >/dev/null
+check "$new" upgrade
+wp plugin install /opt/zips/previous.zip --force >/dev/null
+check "$old" rollback
+wp plugin install /opt/zips/candidate.zip --force >/dev/null
+check "$new" re-upgrade
 
 # The old cached page, with expired nonces, must work with the new files.
 wp option update ts_test_nonce_life 43200 >/dev/null

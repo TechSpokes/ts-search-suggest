@@ -24,7 +24,9 @@ defined( 'ABSPATH' ) or die( sprintf( 'Please do not load %s directly', __FILE__
  * other means skip that check, so stop here, before any class is loaded. Keep this
  * file readable by old PHP versions.
  */
-if ( version_compare( PHP_VERSION, '8.3', '<' ) || version_compare( get_bloginfo( 'version' ), '7.1', '<' ) ) {
+// Read the core file's value, which other plugins do not rewrite, and ignore -beta or -RC.
+$ts_search_suggest_wp = function_exists( 'wp_get_wp_version' ) ? wp_get_wp_version() : $GLOBALS['wp_version'];
+if ( version_compare( PHP_VERSION, '8.3', '<' ) || version_compare( strtok( $ts_search_suggest_wp, '-' ), '7.1', '<' ) ) {
 	$ts_search_suggest_notice = function () {
 		if ( current_user_can( 'activate_plugins' ) ) {
 			printf(

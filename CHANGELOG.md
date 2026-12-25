@@ -6,7 +6,7 @@
 
 Upgrade notes: check both versions first. WordPress refuses the update on an older site. If the files are replaced anyway, the plugin switches itself off and shows a notice, and ordinary search keeps working. Sites on PHP 8.2 or older should stay on 1.0.4. Settings carry over.
 
-## 1.0.4 - unreleased
+## 1.0.4 - 2026-12-25
 
 - Fixed: suggestions and selection stopped working on pages cached longer than a nonce lives, or served to a different session.
 - Fixed: titles with quotes, backslashes or ampersands did not open their post.

@@ -117,10 +117,7 @@ class Core {
 				)
 			);
 
-			/** A title such as "Sale -50% off" must not be read as a search exclusion. */
-			add_filter( 'wp_query_search_exclusion_prefix', '__return_empty_string' );
-			$query = new WP_Query( $query_args );
-			remove_filter( 'wp_query_search_exclusion_prefix', '__return_empty_string' );
+			$query = $this->search( $query_args );
 
 			$matches = array();
 			foreach ( $query->posts as $post ) {
@@ -131,7 +128,9 @@ class Core {
 
 			/** Duplicate titles are ambiguous: let the ordinary search list them. */
 			if ( 1 === count( $matches ) ) {
-				echo esc_url_raw( (string) get_permalink( $matches[0] ) );
+				$url = (string) get_permalink( $matches[0] );
+				/** The script follows only full or root-relative addresses. */
+				echo esc_url_raw( str_starts_with( $url, '//' ) ? set_url_scheme( $url ) : $url );
 			}
 		}
 
@@ -159,7 +158,7 @@ class Core {
 
 		if ( mb_strlen( $s ) >= self::MIN_CHARS && ! empty( $post_types ) ) {
 
-			$query  = new WP_Query( $this->query_args( $s, $post_types ) );
+			$query  = $this->search( $this->query_args( $s, $post_types ) );
 			$titles = array();
 			foreach ( $query->posts as $post ) {
 				if ( $post instanceof \WP_Post ) {
@@ -181,6 +180,18 @@ class Core {
 
 		/** exit here */
 		wp_die();
+	}
+
+	/**
+	 * Runs a title search. A title such as "Sale -50% off" must not be read as an exclusion.
+	 */
+	protected function search( array $query_args ): WP_Query {
+
+		add_filter( 'wp_query_search_exclusion_prefix', '__return_empty_string' );
+		$query = new WP_Query( $query_args );
+		remove_filter( 'wp_query_search_exclusion_prefix', '__return_empty_string' );
+
+		return $query;
 	}
 
 	/**

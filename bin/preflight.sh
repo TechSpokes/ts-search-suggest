@@ -9,7 +9,7 @@ die() { echo "PREFLIGHT FAILED: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
 
 step "Commit and branch"
-[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "the tag must be vX.Y.Z"
+[[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || die "the tag must be vX.Y.Z"
 [[ $(git rev-parse HEAD) == "$commit" ]] || die "check out $commit first"
 [[ -z $(git status --porcelain) ]] || die "the working tree is not clean"
 git fetch --quiet origin master
