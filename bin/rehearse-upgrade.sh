@@ -64,6 +64,8 @@ if [[ ${EXPECT:-} == refused ]]; then
   # File replacement bypasses WordPress checks. The guard must keep the site up.
   dc exec -T web sh -c 'cd /var/www/html/wp-content/plugins && rm -rf ts-search-suggest && php -r '"'"'$z=new ZipArchive;$z->open("/opt/zips/candidate.zip");$z->extractTo(".");'"'"'' \
     || die "could not replace files"
+  dc restart web >/dev/null 2>&1 # drop opcache, which would still serve the old files
+  for _ in $(seq 30); do home >/dev/null 2>&1 && break; sleep 1; done
   page=$(home) || die "site broke after file replacement"
   grep -q 'name="s"' <<<"$page" || die "search form missing"
   ! grep -q searchSuggest <<<"$page" || die "plugin loaded on an unsupported site"

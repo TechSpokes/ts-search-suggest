@@ -53,6 +53,9 @@ step "Install and upgrade rehearsal"
 bin/rehearse-upgrade.sh "$zip"
 MULTISITE=1 bin/rehearse-upgrade.sh "$zip"
 
+step "Unsupported sites refuse the package"
+bin/rehearse-unsupported.sh "$zip"
+
 echo
 echo "PREFLIGHT PASSED for $tag at $commit"
 cat "$zip.sha256"

@@ -2,6 +2,8 @@
 
 WordPress plugin that adds auto-suggest to the website search form.
 
+Version 2 needs WordPress 7.1 and PHP 8.3. Version 1.0.4 supports WordPress 6.0 and PHP 8.0.
+
 It attaches to forms printed by `get_search_form()`. The block editor's Search block is not covered.
 
 ## How it works

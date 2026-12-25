@@ -47,3 +47,13 @@ jobs:
         run: |
           bin/rehearse-upgrade.sh dist/ts-search-suggest-*.zip
           MULTISITE=1 bin/rehearse-upgrade.sh dist/ts-search-suggest-*.zip
+          bin/rehearse-unsupported.sh dist/ts-search-suggest-*.zip
+      - name: Floor and newest PHP
+        run: |
+          for row in '7.1 8.3' '7.2 8.5'; do
+            read -r wp php <<<"$row"
+            export WP_IMAGE="wordpress:$wp-php$php-apache" CLI_IMAGE="wordpress:cli-php$php"
+            npm run test:up
+            npm test
+            (cd tests/env && docker compose down -v)
+          done
