@@ -1,0 +1,14 @@
+{
+  "name": "ts-search-suggest",
+  "private": true,
+  "description": "Build and test tooling. Nothing here ships with the plugin.",
+  "scripts": {
+    "build": "bash bin/build-assets.sh",
+    "test:up": "bash tests/env/up.sh",
+    "test": "playwright test --config tests/playwright.config.ts --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "esbuild": "0.28.2"
+  }
+}

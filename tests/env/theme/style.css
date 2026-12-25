@@ -1,0 +1,5 @@
+/*
+Theme Name: Classic Test
+Description: Minimal classic theme that renders get_search_form() for local testing.
+*/
+body { font-family: sans-serif; margin: 2rem; }

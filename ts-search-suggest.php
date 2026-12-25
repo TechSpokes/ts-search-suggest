@@ -3,7 +3,7 @@
  * Plugin Name:         Search Suggest by TechSpokes
  * Plugin URI:          https://github.com/TechSpokes/ts-search-suggest.git
  * Description:         Adds auto-suggest functionality to WordPress website search form.
- * Version:             1.0.3
+ * Version:             1.0.4
  * Requires at least:   6.0
  * Requires PHP:        8.0
  * Author:              TechSpokes
