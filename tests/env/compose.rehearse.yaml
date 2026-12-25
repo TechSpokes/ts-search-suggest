@@ -1,0 +1,38 @@
+# Site with no mounted plugin, for installing and upgrading from ZIP files.
+name: ts-rehearse
+x-env: &env
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_USER: wp
+  WORDPRESS_DB_PASSWORD: wp
+  WORDPRESS_DB_NAME: wp
+  WORDPRESS_CONFIG_EXTRA: |
+    define('AUTOMATIC_UPDATER_DISABLED', true);
+x-volumes: &volumes
+  - wp:/var/www/html
+  - ./theme:/var/www/html/wp-content/themes/classic-test:ro
+  - ./mu-plugin.php:/var/www/html/wp-content/mu-plugins/ts-test.php:ro
+  - ./seed.php:/opt/seed.php:ro
+  - ${ZIP_DIR:?}:/opt/zips:ro
+services:
+  db:
+    image: mariadb:11
+    environment: { MARIADB_DATABASE: wp, MARIADB_USER: wp, MARIADB_PASSWORD: wp, MARIADB_RANDOM_ROOT_PASSWORD: "1" }
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 40
+  web:
+    image: ${WP_IMAGE:-wordpress:7.2-php8.3-apache}
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:${TS_PORT:-8081}:80"]
+    environment: *env
+    volumes: *volumes
+  cli:
+    image: ${CLI_IMAGE:-wordpress:cli-php8.3}
+    profiles: [tools]
+    user: "33:33"
+    depends_on: { db: { condition: service_healthy } }
+    environment: *env
+    volumes: *volumes
+volumes:
+  wp:
