@@ -40,3 +40,5 @@ npm test
 ```
 
 Set `TS_SCRIPT_DEBUG=1` before `test:up` and `test` to check the unminified assets. `WP_IMAGE`, `CLI_IMAGE` and `TS_PORT` choose the environment.
+
+Releases follow [docs/release.md](docs/release.md). After deployment, use [docs/operator-checklist.md](docs/operator-checklist.md).

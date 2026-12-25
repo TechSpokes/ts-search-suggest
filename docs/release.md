@@ -1,0 +1,81 @@
+# Release process
+
+The `Version` header in `ts-search-suggest.php` is the only source of the version. `Core::VERSION` and the first `CHANGELOG.md` entry must match it. Nothing is stamped from a tag.
+
+## Prepare
+
+1. In a reviewed pull request, set the version, date the changelog entry and write its upgrade notes and supported versions.
+2. Merge to `master`. Merging never tags, releases or publishes.
+3. Check out the merged commit with a clean tree and run the preflight. It needs Docker, PHP with `zip`, Node, `jq` and an authenticated `gh`.
+
+```bash
+bin/preflight.sh vX.Y.Z
+```
+
+## Tag
+
+Only when someone asks for the release, push the tag at the commit the preflight named.
+
+```bash
+git tag -a vX.Y.Z -m vX.Y.Z <commit>
+```
+
+```bash
+git push origin vX.Y.Z
+```
+
+Never move, delete or reuse a tag.
+
+## What the workflow does
+
+It checks the tag form, identity, `master` containment and metadata, builds the ZIP once, verifies it, and leaves an unpublished draft holding only `ts-search-suggest-X.Y.Z.zip`. It downloads the asset again and compares the bytes. The digest and manifest are printed in the job log.
+
+Publishing the draft is a manual decision, and so is any Store distribution. Neither rebuilds the ZIP.
+
+## Rerun and recovery
+
+- A passing failure, such as a network error: rerun the same workflow run. An empty draft is filled; a matching asset is left as it is.
+- A draft with different bytes, an extra asset, or an already published release: the run stops. Keep the evidence and find out why before changing anything by hand.
+- A fault in the source or the metadata: the version is used up. Fix it through a pull request and release the next patch number.
+
+## Rollback
+
+Install the previous ZIP over the new one. Settings are kept.
+
+```bash
+wp plugin install /path/to/ts-search-suggest-PREVIOUS.zip --force
+```
+
+Version 1.0.3 was never tagged. To rebuild it:
+
+```bash
+git archive --format=zip --prefix=ts-search-suggest/ -o ts-search-suggest-1.0.3.zip 350ebe2
+```
+
+Then purge the page cache and the plugin's asset URLs.
+
+## Local build and checks
+
+```bash
+npm ci
+```
+
+```bash
+php bin/build-zip.php
+```
+
+```bash
+php bin/verify-zip.php dist/ts-search-suggest-X.Y.Z.zip
+```
+
+```bash
+bash tests/release/draft-release.test.sh
+```
+
+```bash
+bin/rehearse-upgrade.sh dist/ts-search-suggest-X.Y.Z.zip
+```
+
+## Not tested until the first real tag
+
+The workflow's tag trigger, the event values GitHub sends, the job token's right to create drafts and upload, and `--generate-notes`. The scripts it calls are tested locally; the release script against a fake `gh`.
