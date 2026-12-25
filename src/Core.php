@@ -15,10 +15,19 @@ class Core {
 	/** @var string BASENAME Settings page slug and scripts handle. */
 	const BASENAME = 'search-suggest';
 
+	/** @var string VERSION Keep equal to the plugin header. Invalidates cached assets. */
+	const VERSION = '1.0.4';
+
+	/** @var int MIN_CHARS Shortest query that returns suggestions. */
+	const MIN_CHARS = 3;
+
 	/**
 	 * @var \TechSpokes\SearchSuggest\Core|null $instance
 	 */
 	protected static ?Core $instance = null;
+
+	/** @var bool Whether the script configuration has been added to the page. */
+	protected bool $localized = false;
 
 	/**
 	 * @return \TechSpokes\SearchSuggest\Core
@@ -58,12 +67,28 @@ class Core {
 		add_action( 'wp_ajax_nopriv_get_search_suggestions', array( $this, 'ajax_get_search_suggestions' ), 10, 0 );
 		add_action( 'wp_ajax_get_suggestion_url', array( $this, 'get_suggestion_url' ), 10, 0 );
 		add_action( 'wp_ajax_nopriv_get_suggestion_url', array( $this, 'get_suggestion_url' ), 10, 0 );
+		add_action( 'wp_ajax_get_search_suggest_tokens', array( $this, 'ajax_get_tokens' ), 10, 0 );
+		add_action( 'wp_ajax_nopriv_get_search_suggest_tokens', array( $this, 'ajax_get_tokens' ), 10, 0 );
 	}
 
 	/**
-	 * Prints suggestion URL in AJAX.
+	 * Prints nonces for the current session.
 	 *
-	 * @noinspection PhpUnnecessaryCurlyVarSyntaxInspection
+	 * Pages held in a full-page cache can outlive the nonces printed into them, or be
+	 * served to another session. The script calls this only after a nonce is rejected.
+	 * No CORS headers are added here, so other origins cannot read the response.
+	 */
+	public function ajax_get_tokens(): void {
+
+		nocache_headers();
+		header( 'Cache-Control: no-store, private' );
+
+		wp_send_json_success( $this->create_tokens() );
+	}
+
+	/**
+	 * Prints suggestion URL in AJAX. Prints nothing unless exactly one post matches the title.
+	 *
 	 * @noinspection PhpNoReturnAttributeCanBeAddedInspection
 	 */
 	public function get_suggestion_url(): void {
@@ -74,52 +99,43 @@ class Core {
 			'id'
 		);
 
-		global $wpdb;
+		$title = is_string( $_POST['title'] ?? null )
+			? $this->normalize_title( sanitize_text_field( wp_unslash( $_POST['title'] ) ) )
+			: '';
 
-		$title = is_string( $_POST['title'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		$post_types = $this->allowed_post_types();
 
-		if ( false === ( $post_id = wp_cache_get( $key = sprintf( 'tssspid_%s', md5( $title ) ), 'post' ) ) ) {
+		if ( '' !== $title && ! empty( $post_types ) ) {
 
-			/** @var array $post_types Allowed post types */
-			$post_types = apply_filters(
-				'search_suggest_allowed_post_types',
-				array_diff(
-					get_post_types( array( 'public' => true ) ),
-					array_filter( (array) get_option( 'ts_search_suggest_excluded_post_types' ) )
+			/** Same query as the suggestions, so both apply the same visibility rules. */
+			$query_args = array_merge(
+				$this->query_args( $title, $post_types ),
+				array(
+					'posts_per_page' => 100,
+					'search_columns' => array( 'post_title' ),
+					'no_found_rows'  => true
 				)
 			);
 
-			$in = join( ', ', array_fill( 0, count( $post_types ), '%s' ) );
-
-			/** @noinspection SqlDialectInspection */
-			/** @noinspection SqlNoDataSourceInspection */
-			$post_id = $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT `ID` FROM {$wpdb->posts} WHERE `post_title` = %s AND `post_status` = %s AND `post_type` IN ( {$in} ) LIMIT 1;",
-					array_merge(
-						array(
-							$title,
-							'publish'
-						),
-						array_values( $post_types )
-					)
-				)
-			);
-
-			if ( ! empty( $post_id ) ) {
-				wp_cache_set( $key, $post_id, 'post', 21600 );
+			$query   = new WP_Query( $query_args );
+			$matches = array();
+			foreach ( $query->posts as $post ) {
+				if ( $post instanceof \WP_Post && $title === $this->normalize_title( $post->post_title ) ) {
+					$matches[] = $post->ID;
+				}
 			}
-		}
 
-		if ( 0 !== ( $post_id = absint( $post_id ) ) ) {
-			echo get_permalink( $post_id );
+			/** Duplicate titles are ambiguous: let the ordinary search list them. */
+			if ( 1 === count( $matches ) ) {
+				echo esc_url_raw( (string) get_permalink( $matches[0] ) );
+			}
 		}
 
 		wp_die();
 	}
 
 	/**
-	 * Prints search suggestions in AJAX.
+	 * Prints search suggestions in AJAX, one HTML-escaped title per line.
 	 *
 	 * @noinspection PhpNoReturnAttributeCanBeAddedInspection
 	 */
@@ -131,7 +147,42 @@ class Core {
 			'id'
 		);
 
-		$s = is_string( $_GET['q'] ?? null ) ? sanitize_text_field( $_GET['q'] ) : '';
+		header( 'Content-Type: text/plain; charset=' . get_option( 'blog_charset' ) );
+
+		$s = is_string( $_GET['q'] ?? null ) ? trim( sanitize_text_field( wp_unslash( $_GET['q'] ) ) ) : '';
+
+		$post_types = $this->allowed_post_types();
+
+		if ( mb_strlen( $s ) >= self::MIN_CHARS && ! empty( $post_types ) ) {
+
+			$query  = new WP_Query( $this->query_args( $s, $post_types ) );
+			$titles = array();
+			foreach ( $query->posts as $post ) {
+				if ( $post instanceof \WP_Post ) {
+					$titles[] = $this->normalize_title( $post->post_title );
+				}
+			}
+
+			/** Older cached copies of the script insert lines as HTML, so escape them. */
+			echo join(
+				"\n",
+				array_map(
+					static function ( string $title ): string {
+						return htmlspecialchars( $title, ENT_NOQUOTES, 'UTF-8' );
+					},
+					array_unique( array_filter( $titles, 'strlen' ) )
+				)
+			);
+		}
+
+		/** exit here */
+		wp_die();
+	}
+
+	/**
+	 * @return string[] Post types that may appear in suggestions.
+	 */
+	protected function allowed_post_types(): array {
 
 		/** @var array $post_types Allowed post types */
 		$post_types = apply_filters(
@@ -142,29 +193,50 @@ class Core {
 			)
 		);
 
-		/** @var array $query_args Contains query arguments */
-		$query_args = apply_filters(
+		return array_values( array_filter( (array) $post_types ) );
+	}
+
+	/**
+	 * @param string   $search     Unslashed search string.
+	 * @param string[] $post_types Allowed post types.
+	 *
+	 * @return array Query arguments.
+	 */
+	protected function query_args( string $search, array $post_types ): array {
+
+		return (array) apply_filters(
 			'search_suggest_query_args',
 			array(
-				's'              => $s,
+				// WP_Query strips slashes from the search string.
+				's'              => wp_slash( $search ),
 				'post_type'      => $post_types,
 				'post_status'    => 'publish',
 				'posts_per_page' => 7
 			)
 		);
+	}
 
-		$query = new WP_Query( $query_args );
+	/**
+	 * @param string $title Stored or submitted title.
+	 *
+	 * @return string Plain text, as a visitor reads it.
+	 */
+	protected function normalize_title( string $title ): string {
 
-		if ( $query->have_posts() ) {
-			$results = wp_list_pluck( $query->posts, 'post_title', 'ID' );
-			array_walk( $results, function ( &$title ) {
-				$title = strip_tags( $title );
-			} );
-			echo join( "\n", $results );
-		}
+		$title = html_entity_decode( wp_strip_all_tags( $title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
-		/** exit here */
-		wp_die();
+		return trim( (string) preg_replace( '/\s+/u', ' ', $title ) );
+	}
+
+	/**
+	 * @return array{suggestionsId: string, selectId: string}
+	 */
+	protected function create_tokens(): array {
+
+		return array(
+			'suggestionsId' => wp_create_nonce( sprintf( '%s-suggestions', self::BASENAME ) ),
+			'selectId'      => wp_create_nonce( sprintf( '%s-select', self::BASENAME ) )
+		);
 	}
 
 	/**
@@ -174,26 +246,33 @@ class Core {
 
 		/** enqueue javascript */
 		wp_enqueue_script( self::BASENAME );
-		wp_localize_script(
+
+		/** enqueue style */
+		wp_enqueue_style( self::BASENAME );
+
+		/** Print the configuration once, however many search forms the page has. */
+		if ( $this->localized ) {
+			return;
+		}
+
+		$tokens          = $this->create_tokens();
+		$this->localized = wp_localize_script(
 			self::BASENAME,
 			'searchSuggest',
 			array(
 				'suggestionsUrl' => add_query_arg(
 					array(
 						'action' => 'get_search_suggestions',
-						'id'     => wp_create_nonce( sprintf( '%s-suggestions', self::BASENAME ) )
+						'id'     => $tokens['suggestionsId']
 					),
 					admin_url( 'admin-ajax.php' )
 				),
 				'selectUrl'      => admin_url( 'admin-ajax.php' ),
 				'selectAction'   => 'get_suggestion_url',
-				'selectId'       => wp_create_nonce( sprintf( '%s-select', self::BASENAME ) ),
+				'selectId'       => $tokens['selectId'],
 				'suggestDelay'   => absint( get_option( 'ts_search_suggest_suggest_delay', 750 ) )
 			)
 		);
-
-		/** enqueue style */
-		wp_enqueue_style( self::BASENAME );
 	}
 
 	/**
@@ -208,8 +287,8 @@ class Core {
 				$this->maybe_minify_resource( 'resources/js/search-suggest.js' ),
 				dirname( __FILE__ )
 			),
-			array( 'suggest' ),
-			null,
+			array(),
+			self::VERSION,
 			true
 		);
 
@@ -220,8 +299,8 @@ class Core {
 				$this->maybe_minify_resource( 'resources/css/search-suggest.css' ),
 				dirname( __FILE__ )
 			),
-			null,
-			null
+			array(),
+			self::VERSION
 		);
 	}
 
