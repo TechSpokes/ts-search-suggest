@@ -61,7 +61,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-          RELEASE_COMMIT: ${{ steps.identity.outputs.commit }}
           RELEASE_OBJECT: ${{ steps.identity.outputs.object }}
           ZIP_PATH: ${{ steps.build.outputs.zip }}
         run: bin/draft-release.sh

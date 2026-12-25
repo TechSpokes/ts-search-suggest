@@ -35,6 +35,7 @@ Publishing the draft is a manual decision, and so is any Store distribution. Nei
 ## Rerun and recovery
 
 - A passing failure, such as a network error: rerun the same workflow run. An empty draft is filled; a matching asset is left as it is.
+- An upload cut off partway can leave a broken asset on the draft. The run stops; delete that asset from the unpublished draft and rerun.
 - A draft with different bytes, an extra asset, or an already published release: the run stops. Keep the evidence and find out why before changing anything by hand.
 - A fault in the source or the metadata: the version is used up. Fix it through a pull request and release the next patch number.
 

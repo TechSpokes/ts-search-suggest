@@ -18,7 +18,7 @@ case "$1 $2" in
   "release view")
     assets='[]'
     [[ -f $STATE/asset ]] && assets="[{\"name\":\"${ASSET_NAME:-p-1.0.0.zip}\"}]"
-    echo "{\"isDraft\":$(cat "$STATE/draft"),\"assets\":$assets,\"tagName\":\"v1.0.0\",\"targetCommitish\":\"abc\"}" ;;
+    echo "{\"isDraft\":$(cat "$STATE/draft"),\"assets\":$assets,\"tagName\":\"v1.0.0\"}" ;;
   "release download") while [[ $1 != --dir ]]; do shift; done; mkdir -p "$2"; cp "$STATE/asset" "$2/p-1.0.0.zip" ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
@@ -34,7 +34,7 @@ run() {
   local state="$tmp/state"
   rm -rf "$state"; mkdir "$state"; : >"$state/log"
   (cd "$state" && eval "$setup")
-  env PATH="$tmp/bin:$PATH" STATE="$state" GH_REPO=o/r RELEASE_TAG=v1.0.0 RELEASE_COMMIT=abc RELEASE_OBJECT=obj \
+  env PATH="$tmp/bin:$PATH" STATE="$state" GH_REPO=o/r RELEASE_TAG=v1.0.0 RELEASE_OBJECT=obj \
     ZIP_PATH="$tmp/p-1.0.0.zip" "$@" bash "$root/bin/draft-release.sh" >/dev/null 2>&1
   local got=$?
   local outcome=fail; [[ $got == 0 ]] && outcome=ok

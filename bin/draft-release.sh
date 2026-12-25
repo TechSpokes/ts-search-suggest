@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Creates or completes the unpublished GitHub draft for an existing tag. Never publishes,
 # never replaces an asset, never creates or moves a tag.
-# Env: GH_TOKEN, GH_REPO, RELEASE_TAG, RELEASE_COMMIT, RELEASE_OBJECT, ZIP_PATH
+# Env: GH_TOKEN, GH_REPO, RELEASE_TAG, RELEASE_OBJECT, ZIP_PATH
+# No --target: the tag exists, and naming a commit can require workflow permission
+# that the job token cannot have. The tag object check covers commit identity.
 set -euo pipefail
-: "${GH_REPO:?}" "${RELEASE_TAG:?}" "${RELEASE_COMMIT:?}" "${RELEASE_OBJECT:?}" "${ZIP_PATH:?}"
+: "${GH_REPO:?}" "${RELEASE_TAG:?}" "${RELEASE_OBJECT:?}" "${ZIP_PATH:?}"
 zip_name=$(basename "$ZIP_PATH")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -21,9 +23,8 @@ lookup() {
 }
 
 read_draft() {
-  gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json isDraft,assets,tagName,targetCommitish >"$work/release.json"
-  jq -e --arg tag "$RELEASE_TAG" --arg commit "$RELEASE_COMMIT" \
-    '.tagName == $tag and .targetCommitish == $commit' "$work/release.json" >/dev/null || die "The release does not match this tag and commit."
+  gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json isDraft,assets,tagName >"$work/release.json"
+  jq -e --arg tag "$RELEASE_TAG" '.tagName == $tag' "$work/release.json" >/dev/null || die "The release does not match this tag."
   jq -e '.isDraft == true' "$work/release.json" >/dev/null || die "Refusing to modify the published $RELEASE_TAG release."
   assets=$(jq -r '[.assets[].name] | join(",")' "$work/release.json")
   [[ -z $assets || $assets == "$zip_name" ]] || die "The draft holds an unexpected asset: $assets"
@@ -33,7 +34,7 @@ verify_remote_tag
 url=$(lookup)
 if [[ -z $url ]]; then
   gh release create "$RELEASE_TAG" "$ZIP_PATH" --repo "$GH_REPO" --draft --verify-tag \
-    --target "$RELEASE_COMMIT" --generate-notes --title "$RELEASE_TAG"
+    --generate-notes --title "$RELEASE_TAG"
 else
   [[ $url != *$'\n'* ]] || die "More than one release uses $RELEASE_TAG."
   read_draft

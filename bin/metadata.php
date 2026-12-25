@@ -22,7 +22,7 @@ function plugin_metadata( string $root ): array {
 		'php'     => header_value( $source, 'Requires PHP' ),
 		'wp'      => header_value( $source, 'Requires at least' ),
 	);
-	if ( ! preg_match( '/^\d+\.\d+\.\d+$/', $meta['version'] ) ) {
+	if ( ! preg_match( '/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/', $meta['version'] ) ) {
 		fail( 'The header Version must be X.Y.Z.' );
 	}
 	return $meta;
