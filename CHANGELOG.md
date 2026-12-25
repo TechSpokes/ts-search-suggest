@@ -7,6 +7,6 @@
 - Fixed: password-protected posts could be resolved to a URL by title for logged-out visitors.
 - Fixed: excluding every post type still returned posts.
 - Fixed: typing characters such as `(` caused a script error; slow responses could replace newer ones; a second search form could corrupt the selection.
-- Changed: the bundled jQuery `suggest` script is no longer used. Class names and keyboard behaviour are the same.
+- Changed: the bundled jQuery `suggest` script is no longer used. Class names and keyboard behaviour are the same. The plugin no longer loads jQuery, so theme scripts that need it must declare it.
 - Changed: duplicate titles are listed once and lead to the search results.
 - Changed: assets carry the plugin version in their URL.

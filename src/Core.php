@@ -117,7 +117,11 @@ class Core {
 				)
 			);
 
-			$query   = new WP_Query( $query_args );
+			/** A title such as "Sale -50% off" must not be read as a search exclusion. */
+			add_filter( 'wp_query_search_exclusion_prefix', '__return_empty_string' );
+			$query = new WP_Query( $query_args );
+			remove_filter( 'wp_query_search_exclusion_prefix', '__return_empty_string' );
+
 			$matches = array();
 			foreach ( $query->posts as $post ) {
 				if ( $post instanceof \WP_Post && $title === $this->normalize_title( $post->post_title ) ) {

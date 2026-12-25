@@ -27,6 +27,7 @@ $add( 'Kayak <b>rentals</b> (north)' );
 $add( 'Encoded &lt;img src=x onerror=window.pwned=1&gt; banner' );
 $add( 'Twin title sunset' );
 $add( 'Twin title sunset' );
+$add( 'Winter sale -50% off' );
 $add( 'Secret draft harbor', array( 'post_status' => 'draft' ) );
 $add( 'Secret private harbor', array( 'post_status' => 'private' ) );
 $add( 'Secret password harbor', array( 'post_password' => 'x' ) );

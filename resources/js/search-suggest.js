@@ -92,20 +92,10 @@
         return new DOMParser().parseFromString(line, 'text/html').body.textContent.trim();
     }
 
+    // The address comes from get_permalink(), which plugins may point at another domain
+    // or make root-relative. Anything else, such as an error page, is not followed.
     function safeUrl(value) {
-        var url;
-
-        if (!/^https?:\/\/\S+$/i.test(value)) {
-            return null;
-        }
-        try {
-            url = new URL(value);
-        } catch (e) {
-            return null;
-        }
-
-        return url.origin === window.location.origin
-        || url.origin === new URL(config.selectUrl, window.location.href).origin ? url.href : null;
+        return /^(https?:\/\/|\/(?![\/\\]))[^\s<>"]*$/i.test(value) ? value : null;
     }
 
     function highlight(item, title, query) {
@@ -258,7 +248,10 @@
                 if (mine !== sequence || result.status !== 200 || result.body.charAt(0) === '<') {
                     return;
                 }
-                show(result.body.split('\n').map(decode).filter(Boolean), query);
+                // A token refresh can finish after the visitor has left the field.
+                if (document.activeElement === input) {
+                    show(result.body.split('\n').map(decode).filter(Boolean), query);
+                }
             }).catch(function () {
                 // Suggestions are optional. The form still submits normally.
             });

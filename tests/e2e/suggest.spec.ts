@@ -121,6 +121,23 @@ test.describe('cached pages and sessions', () => {
     expect(t.refresh).toBe(1);
   });
 
+  test('a refresh that finishes after leaving the field opens nothing', async ({ page }) => {
+    await capture(page);
+    expireNonces();
+    await page.route((url) => isRefresh(url), async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    const t = watch(page);
+    await page.goto('/cached');
+    await type(page, 'light');
+    await expect.poll(() => t.suggest.length).toBe(1);
+    await input(page).blur();
+    await expect.poll(() => t.suggest.length).toBe(2);
+    await page.waitForTimeout(500);
+    await expect(options(page)).toHaveCount(0);
+  });
+
   test('two forms failing together share one refresh', async ({ page }) => {
     await capture(page);
     expireNonces();
@@ -158,6 +175,17 @@ const failures: Record<string, (route: Route) => Promise<void> | void> = {
   'HTML 200 challenge': (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Checking</body></html>' }),
   timeout: () => new Promise<void>(() => {}),
 };
+
+for (const [kind, url] of [['root-relative', '/lagoon-swimming-guide/'], ['other-domain', 'https://other.example/guide/']]) {
+  test(`a ${kind} permalink is followed`, async ({ page }) => {
+    await page.route('https://other.example/**', (r) => r.fulfill({ body: 'ok' }));
+    await page.route('**/admin-ajax.php', (r) => r.fulfill({ body: url }));
+    await page.goto('/');
+    await type(page, 'light');
+    await options(page).first().click();
+    await expect(page).toHaveURL(new RegExp(`${url}$`));
+  });
+}
 
 test.describe('failures never block ordinary search', () => {
   for (const [name, fail] of Object.entries(failures)) {
@@ -257,6 +285,7 @@ test.describe('widget behaviour', () => {
     ['slash', 'Back\\slash trails', 'backslash-trails'],
     ['turf', 'Surf & turf dinners', 'surf-turf-dinners'],
     ['(north', 'Kayak rentals (north)', 'kayak-rentals-north'],
+    ['winter', 'Winter sale -50% off', 'winter-sale-50-off'],
   ]) {
     test(`title with special characters: ${title}`, async ({ page }) => {
       const t = watch(page);
