@@ -76,7 +76,7 @@ class Core {
 
 		global $wpdb;
 
-		$title = is_string( $_POST['title'] ?? null ) ? sanitize_text_field( $_POST['title'] ) : '';
+		$title = is_string( $_POST['title'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
 
 		if ( false === ( $post_id = wp_cache_get( $key = sprintf( 'tssspid_%s', md5( $title ) ), 'post' ) ) ) {
 
