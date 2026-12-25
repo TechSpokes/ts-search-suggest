@@ -40,7 +40,7 @@ else
 fi
 wp theme activate classic-test >/dev/null
 wp rewrite structure "/%postname%/" >/dev/null 2>&1
-echo "Environment: WordPress $(wp core version), PHP $(wp eval 'echo PHP_VERSION;'), multisite=${MULTISITE:-0}"
+echo "Environment: WordPress $(wp core version), web PHP $(dc exec -T web php -r 'echo PHP_VERSION;'), multisite=${MULTISITE:-0}"
 
 wp plugin install /opt/zips/previous.zip >/dev/null
 wp plugin activate ts-search-suggest "${network[@]}" >/dev/null
