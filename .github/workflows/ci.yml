@@ -1,0 +1,49 @@
+name: Integration
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Required
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - name: Lint and metadata
+        run: |
+          git ls-files '*.php' | xargs -n1 php -l
+          php bin/check-metadata.php
+      - name: Committed assets match the sources
+        run: |
+          npm run build
+          git diff --exit-code
+      - name: Package
+        run: |
+          zip=$(php bin/build-zip.php)
+          cp "$zip" first.zip
+          php bin/build-zip.php
+          cmp first.zip "$zip"
+          php bin/verify-zip.php "$zip"
+          rm first.zip
+      - run: bash tests/release/draft-release.test.sh
+      - run: npx playwright install --with-deps chromium
+      - name: Integration tests
+        run: |
+          npm run test:up
+          npm test
+          (cd tests/env && docker compose down -v)
+      - name: Upgrade rehearsal
+        run: |
+          bin/rehearse-upgrade.sh dist/ts-search-suggest-*.zip
+          MULTISITE=1 bin/rehearse-upgrade.sh dist/ts-search-suggest-*.zip

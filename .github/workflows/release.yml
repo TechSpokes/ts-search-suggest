@@ -1,0 +1,66 @@
+name: Draft release from tag
+
+on:
+  push:
+    tags: ['v*', 'V*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Build ZIP and prepare draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the pushed tag
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # checkout can leave an annotated tag pointing straight at the commit.
+      - name: Restore the tag object
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: git fetch --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+
+      - name: Validate tag, branch containment and metadata
+        id: identity
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          PUSHED_OBJECT: ${{ github.event.after }}
+          PUSH_CREATED: ${{ github.event.created }}
+          PUSH_FORCED: ${{ github.event.forced }}
+        run: |
+          set -euo pipefail
+          [[ "$PUSH_CREATED" == true && "$PUSH_FORCED" == false ]] || { echo "Only a new tag can be released."; exit 1; }
+          identity=$(bin/check-tag.sh "$RELEASE_TAG")
+          [[ "$identity" == *"object=$PUSHED_OBJECT" ]] || { echo "The tag differs from the pushed object."; exit 1; }
+          echo "$identity" >> "$GITHUB_OUTPUT"
+          php bin/check-metadata.php --tag="$RELEASE_TAG"
+
+      - name: Build and verify the ZIP
+        id: build
+        run: |
+          set -euo pipefail
+          zip=$(php bin/build-zip.php)
+          php bin/verify-zip.php "$zip"
+          cat "$zip.sha256" dist/*.manifest.json
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Create or complete the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_OBJECT: ${{ steps.identity.outputs.object }}
+          ZIP_PATH: ${{ steps.build.outputs.zip }}
+        run: bin/draft-release.sh
