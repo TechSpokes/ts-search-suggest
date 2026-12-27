@@ -15,8 +15,21 @@ class Core {
 	/** @var string BASENAME Settings page slug and scripts handle. */
 	const BASENAME = 'search-suggest';
 
-	/** @var string VERSION Keep equal to the plugin header. Invalidates cached assets. */
-	const VERSION = '2.0.0';
+	/** @var string AJAX actions. Pages cached by older versions still call them, so the names are fixed. */
+	const ACTION_SUGGESTIONS = 'get_search_suggestions';
+	const ACTION_SELECT = 'get_suggestion_url';
+	const ACTION_TOKENS = 'get_search_suggest_tokens';
+
+	/** @var string Nonce actions. */
+	const NONCE_SUGGESTIONS = self::BASENAME . '-suggestions';
+	const NONCE_SELECT = self::BASENAME . '-select';
+
+	/** @var string Option names. */
+	const OPTION_EXCLUDED = 'ts_search_suggest_excluded_post_types';
+	const OPTION_DELAY = 'ts_search_suggest_suggest_delay';
+
+	/** @var int DEFAULT_DELAY Milliseconds. */
+	const DEFAULT_DELAY = 750;
 
 	/** @var int MIN_CHARS Shortest query that returns suggestions. */
 	const MIN_CHARS = 3;
@@ -63,12 +76,12 @@ class Core {
 		add_action( 'pre_get_search_form', array( $this, 'enqueue_scripts' ), 10, 0 );
 
 		/** add ajax */
-		add_action( 'wp_ajax_get_search_suggestions', array( $this, 'ajax_get_search_suggestions' ), 10, 0 );
-		add_action( 'wp_ajax_nopriv_get_search_suggestions', array( $this, 'ajax_get_search_suggestions' ), 10, 0 );
-		add_action( 'wp_ajax_get_suggestion_url', array( $this, 'get_suggestion_url' ), 10, 0 );
-		add_action( 'wp_ajax_nopriv_get_suggestion_url', array( $this, 'get_suggestion_url' ), 10, 0 );
-		add_action( 'wp_ajax_get_search_suggest_tokens', array( $this, 'ajax_get_tokens' ), 10, 0 );
-		add_action( 'wp_ajax_nopriv_get_search_suggest_tokens', array( $this, 'ajax_get_tokens' ), 10, 0 );
+		add_action( 'wp_ajax_' . self::ACTION_SUGGESTIONS, array( $this, 'ajax_get_search_suggestions' ), 10, 0 );
+		add_action( 'wp_ajax_nopriv_' . self::ACTION_SUGGESTIONS, array( $this, 'ajax_get_search_suggestions' ), 10, 0 );
+		add_action( 'wp_ajax_' . self::ACTION_SELECT, array( $this, 'get_suggestion_url' ), 10, 0 );
+		add_action( 'wp_ajax_nopriv_' . self::ACTION_SELECT, array( $this, 'get_suggestion_url' ), 10, 0 );
+		add_action( 'wp_ajax_' . self::ACTION_TOKENS, array( $this, 'ajax_get_tokens' ), 10, 0 );
+		add_action( 'wp_ajax_nopriv_' . self::ACTION_TOKENS, array( $this, 'ajax_get_tokens' ), 10, 0 );
 	}
 
 	/**
@@ -95,7 +108,7 @@ class Core {
 
 		/** check ajax referer */
 		check_ajax_referer(
-			sprintf( '%s-select', self::BASENAME ),
+			self::NONCE_SELECT,
 			'id'
 		);
 
@@ -146,7 +159,7 @@ class Core {
 
 		/** check ajax referer */
 		check_ajax_referer(
-			sprintf( '%s-suggestions', self::BASENAME ),
+			self::NONCE_SUGGESTIONS,
 			'id'
 		);
 
@@ -204,7 +217,7 @@ class Core {
 			'search_suggest_allowed_post_types',
 			array_diff(
 				get_post_types( array( 'public' => true ) ),
-				array_filter( (array) get_option( 'ts_search_suggest_excluded_post_types' ) )
+				array_filter( (array) get_option( self::OPTION_EXCLUDED ) )
 			)
 		);
 
@@ -249,8 +262,8 @@ class Core {
 	protected function create_tokens(): array {
 
 		return array(
-			'suggestionsId' => wp_create_nonce( sprintf( '%s-suggestions', self::BASENAME ) ),
-			'selectId'      => wp_create_nonce( sprintf( '%s-select', self::BASENAME ) )
+			'suggestionsId' => wp_create_nonce( self::NONCE_SUGGESTIONS ),
+			'selectId'      => wp_create_nonce( self::NONCE_SELECT )
 		);
 	}
 
@@ -277,15 +290,16 @@ class Core {
 			array(
 				'suggestionsUrl' => add_query_arg(
 					array(
-						'action' => 'get_search_suggestions',
+						'action' => self::ACTION_SUGGESTIONS,
 						'id'     => $tokens['suggestionsId']
 					),
 					admin_url( 'admin-ajax.php' )
 				),
 				'selectUrl'      => admin_url( 'admin-ajax.php' ),
-				'selectAction'   => 'get_suggestion_url',
+				'selectAction'   => self::ACTION_SELECT,
 				'selectId'       => $tokens['selectId'],
-				'suggestDelay'   => absint( get_option( 'ts_search_suggest_suggest_delay', 750 ) )
+				'minChars'       => self::MIN_CHARS,
+				'suggestDelay'   => absint( get_option( self::OPTION_DELAY, self::DEFAULT_DELAY ) )
 			)
 		);
 	}
@@ -303,7 +317,7 @@ class Core {
 				dirname( __FILE__ )
 			),
 			array(),
-			self::VERSION,
+			TS_SEARCH_SUGGEST_VERSION,
 			true
 		);
 
@@ -315,7 +329,7 @@ class Core {
 				dirname( __FILE__ )
 			),
 			array(),
-			self::VERSION
+			TS_SEARCH_SUGGEST_VERSION
 		);
 	}
 
@@ -364,7 +378,7 @@ class Core {
 		// excluded post types setting
 		register_setting(
 			self::BASENAME,
-			'ts_search_suggest_excluded_post_types',
+			self::OPTION_EXCLUDED,
 			array(
 				'type'              => 'string',
 				'description'       => __( 'Serialized array of post type names excluded from search suggestion', 'ts-search-suggest' ),
@@ -374,7 +388,7 @@ class Core {
 		// the suggest delay setting
 		register_setting(
 			self::BASENAME,
-			'ts_search_suggest_suggest_delay',
+			self::OPTION_DELAY,
 			array(
 				'type'              => 'integer',
 				'description'       => __( 'Delay in milliseconds before fetching suggestions', 'ts-search-suggest' ),
@@ -415,14 +429,14 @@ class Core {
 	 */
 	public function excluded_post_types_settings_field(): void {
 		$post_types = get_post_types( array( 'public' => true ), 'objects' );
-		$current    = array_filter( (array) get_option( 'ts_search_suggest_excluded_post_types' ) );
+		$current    = array_filter( (array) get_option( self::OPTION_EXCLUDED ) );
 		/** @var \WP_Post_Type $post_type */
 		foreach ( $post_types as $post_type ) {
 			$input_attributes = array_filter(
 				array(
 					'type'    => 'checkbox',
 					'id'      => ( $id = sprintf( 'excluded-post-types-%s', $post_type->name ) ),
-					'name'    => sprintf( 'ts_search_suggest_excluded_post_types[%s]', $post_type->name ),
+					'name'    => sprintf( '%s[%s]', self::OPTION_EXCLUDED, $post_type->name ),
 					'value'   => $post_type->name,
 					'checked' => in_array( $post_type->name, $current ) ? 'checked' : ''
 				)
@@ -448,11 +462,12 @@ class Core {
 	 * Displays suggest delay settings field.
 	 */
 	public function suggest_delay_settings_field(): void {
-		$delay = absint( get_option( 'ts_search_suggest_suggest_delay', 750 ) );
+		$delay = absint( get_option( self::OPTION_DELAY, self::DEFAULT_DELAY ) );
 		printf(
-			'<input type="number" id="suggest-delay" name="ts_search_suggest_suggest_delay" value="%1$s" class="small-text" min="0"/> <span class="description">%2$s</span>',
+			'<input type="number" id="suggest-delay" name="%3$s" value="%1$s" class="small-text" min="0"/> <span class="description">%2$s</span>',
 			esc_attr( $delay ),
-			__( 'Delay in milliseconds before fetching suggestions', 'ts-search-suggest' )
+			__( 'Delay in milliseconds before fetching suggestions', 'ts-search-suggest' ),
+			esc_attr( self::OPTION_DELAY )
 		);
 	}
 

@@ -30,13 +30,13 @@ services:
       interval: 3s
       retries: 40
   web:
-    image: ${WP_IMAGE:-wordpress:7.2-php8.3-apache}
+    image: ${WP_IMAGE:-wordpress:apache}
     depends_on: { db: { condition: service_healthy } }
     ports: ["127.0.0.1:${TS_PORT:-8080}:80"]
     environment: *env
     volumes: *volumes
   cli:
-    image: ${CLI_IMAGE:-wordpress:cli-php8.3}
+    image: ${CLI_IMAGE:-wordpress:cli}
     profiles: [tools]
     user: "33:33"
     depends_on: { db: { condition: service_healthy } }

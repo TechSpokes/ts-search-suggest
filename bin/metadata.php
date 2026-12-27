@@ -5,6 +5,10 @@
 
 const SLUG = 'ts-search-suggest';
 
+/** What ships: these files, and in these directories only matching names. */
+const INCLUDE_FILES = array( 'LICENSE', 'autoload.php', SLUG . '.php' );
+const INCLUDE_DIRS  = array( 'languages' => '/\.(mo|po|pot|json|l10n\.php)$/', 'resources' => '/\.(css|js)$/', 'src' => '/\.php$/' );
+
 function fail( string $message ): void {
 	fwrite( STDERR, $message . PHP_EOL );
 	exit( 1 );

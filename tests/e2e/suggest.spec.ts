@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Page, type Route } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const envDir = join(__dirname, '..', 'env');
@@ -381,9 +382,11 @@ test.describe('what the endpoints expose', () => {
 
 test('asset URLs carry the plugin version and follow SCRIPT_DEBUG', async ({ page }) => {
   const html = await (await page.request.get('/')).text();
+  const header = readFileSync(join(__dirname, '..', '..', 'ts-search-suggest.php'), 'utf8');
+  const version = header.match(/^ \* Version: *(\S+)$/m)![1];
   const min = process.env.TS_SCRIPT_DEBUG ? '' : '\\.min';
   for (const ext of ['js', 'css']) {
-    expect(html).toMatch(new RegExp(`resources/${ext}/search-suggest${min}\\.${ext}\\?ver=\\d+\\.\\d+\\.\\d+['"]`));
+    expect(html).toMatch(new RegExp(`resources/${ext}/search-suggest${min}\\.${ext}\\?ver=${version.replaceAll('.', '\\.')}['"]`));
   }
   expect(html).not.toContain('jquery/suggest');
   expect(html.match(/var searchSuggest = /g)).toHaveLength(1);

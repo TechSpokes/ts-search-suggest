@@ -4,7 +4,7 @@ All three actions run through `admin-ajax.php` for logged-in and logged-out visi
 
 | Action | Check | Returns |
 | --- | --- | --- |
-| `get_search_suggestions` | nonce | up to 7 titles |
+| `get_search_suggestions` | nonce | a few titles |
 | `get_suggestion_url` | nonce | one permalink, or nothing |
 | `get_search_suggest_tokens` | none | the two nonces above, for the current session |
 

@@ -5,7 +5,7 @@ The `Version` header in `ts-search-suggest.php` is the only source of the versio
 ## Prepare
 
 1. In a reviewed pull request, set the version, date the changelog entry and write its upgrade notes and supported versions.
-2. Merge to `master`. Merging never tags, releases or publishes.
+2. Merge to the default branch. Merging never tags, releases or publishes.
 3. Check out the merged commit with a clean tree and run the preflight. It needs Docker, PHP with `zip`, Node, `jq` and an authenticated `gh`.
 
 ```bash
@@ -28,7 +28,7 @@ Never move, delete or reuse a tag.
 
 ## What the workflow does
 
-It checks the tag form, identity, `master` containment and metadata, builds the ZIP once, verifies it, and leaves an unpublished draft holding only `ts-search-suggest-X.Y.Z.zip`. It downloads the asset again and compares the bytes. The digest and manifest are printed in the job log.
+It checks the tag form, identity, default-branch containment and metadata, builds the ZIP once, verifies it, and leaves an unpublished draft holding only `ts-search-suggest-X.Y.Z.zip`. It downloads the asset again and compares the bytes. The digest and manifest are printed in the job log.
 
 Publishing the draft is a manual decision, and so is any Store distribution. Neither rebuilds the ZIP.
 
@@ -47,10 +47,10 @@ Install the previous ZIP over the new one. Settings are kept.
 wp plugin install /path/to/ts-search-suggest-PREVIOUS.zip --force
 ```
 
-Version 1.0.3 was never tagged. To rebuild it:
+If that version was never released, rebuild its ZIP from its commit:
 
 ```bash
-git archive --format=zip --prefix=ts-search-suggest/ -o ts-search-suggest-1.0.3.zip 350ebe2
+git archive --format=zip --prefix=ts-search-suggest/ -o ts-search-suggest-PREVIOUS.zip COMMIT
 ```
 
 Then purge the page cache and the plugin's asset URLs.

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run before asking for a tag. Read-only for GitHub: it creates no tag and no release.
 # Usage: bin/preflight.sh vX.Y.Z [commit]
+# Before the first release tag, set FROM_REF to the commit that sites run now.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tag=${1:?Usage: bin/preflight.sh vX.Y.Z [commit]}
@@ -9,11 +10,12 @@ die() { echo "PREFLIGHT FAILED: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
 
 step "Commit and branch"
-[[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || die "the tag must be vX.Y.Z"
 [[ $(git rev-parse HEAD) == "$commit" ]] || die "check out $commit first"
 [[ -z $(git status --porcelain) ]] || die "the working tree is not clean"
-git fetch --quiet origin master
-git merge-base --is-ancestor "$commit" origin/master || die "$commit is not on origin/master"
+branch=$(git ls-remote --symref origin HEAD | sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p')
+[[ -n $branch ]] || die "cannot read the default branch"
+git fetch --quiet origin "$branch"
+git merge-base --is-ancestor "$commit" "origin/$branch" || die "$commit is not on origin/$branch"
 
 step "Version is unused"
 ! git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null || die "$tag exists locally"
@@ -50,6 +52,7 @@ php bin/build-zip.php >/dev/null
 php bin/verify-zip.php "$zip"
 
 step "Install and upgrade rehearsal"
+export REQUIRE_PREVIOUS=1
 bin/rehearse-upgrade.sh "$zip"
 MULTISITE=1 bin/rehearse-upgrade.sh "$zip"
 

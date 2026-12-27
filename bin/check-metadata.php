@@ -9,14 +9,14 @@ $root = dirname( __DIR__ );
 $meta = plugin_metadata( $root );
 $tag  = getopt( '', array( 'tag:' ) )['tag'] ?? null;
 
-$core = (string) file_get_contents( "$root/src/Core.php" );
-if ( ! preg_match( "/const VERSION = '([^']+)';/", $core, $m ) || $m[1] !== $meta['version'] ) {
-	fail( "Core::VERSION does not match header version {$meta['version']}." );
-}
-
 $changelog = (string) file_get_contents( "$root/CHANGELOG.md" );
 if ( ! preg_match( '/^## (\d+\.\d+\.\d+) - (\S+)$/m', $changelog, $m ) || $m[1] !== $meta['version'] ) {
 	fail( "The first CHANGELOG.md entry must be '## {$meta['version']} - <date or unreleased>'." );
+}
+
+// The readme repeats the header's minimums for people, so it must agree.
+if ( ! str_contains( (string) file_get_contents( "$root/README.md" ), "Needs WordPress {$meta['wp']} and PHP {$meta['php']}." ) ) {
+	fail( "README.md does not state WordPress {$meta['wp']} and PHP {$meta['php']}." );
 }
 
 if ( null !== $tag ) {
