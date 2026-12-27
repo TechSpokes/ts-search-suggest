@@ -36,7 +36,7 @@ jobs:
           cmp first.zip "$zip"
           php bin/verify-zip.php "$zip"
           rm first.zip
-      - run: bash tests/release/draft-release.test.sh
+      - run: for t in tests/release/*.test.sh; do bash "$t"; done
       - run: npx playwright install --with-deps chromium
       - name: Integration tests
         run: |
