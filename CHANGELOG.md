@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 - unreleased
+## 2.0.0 - 2026-12-27
 
 - **Breaking:** requires WordPress 7.1 and PHP 8.3.
 
