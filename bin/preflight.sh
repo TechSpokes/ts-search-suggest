@@ -34,7 +34,7 @@ git diff --exit-code --stat || die "committed .min files are stale"
 git ls-files '*.php' | xargs -n1 php -l >/dev/null
 
 step "Release script tests"
-bash tests/release/draft-release.test.sh
+for t in tests/release/*.test.sh; do bash "$t"; done
 
 step "Integration tests, both asset modes"
 for mode in "" 1; do

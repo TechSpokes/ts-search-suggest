@@ -1,6 +1,6 @@
 # Release process
 
-The `Version` header in `ts-search-suggest.php` is the only source of the version. `Core::VERSION` and the first `CHANGELOG.md` entry must match it. Nothing is stamped from a tag.
+The `Version` header in `ts-search-suggest.php` is the only source of the version. The first `CHANGELOG.md` entry must match it. Nothing is stamped from a tag.
 
 ## Prepare
 
@@ -12,9 +12,11 @@ The `Version` header in `ts-search-suggest.php` is the only source of the versio
 bin/preflight.sh vX.Y.Z
 ```
 
-## Tag
+## Release
 
-Only when someone asks for the release, push the tag at the commit the preflight named.
+Only when someone asks for the release. On GitHub, open **Actions**, choose **Release** and press **Run workflow** on the default branch. There is no version to type: it comes from the plugin header, and the run stops if that version was already released from another commit.
+
+Pushing the tag by hand does the same:
 
 ```bash
 git tag -a vX.Y.Z -m vX.Y.Z <commit>
@@ -28,7 +30,7 @@ Never move, delete or reuse a tag.
 
 ## What the workflow does
 
-It checks the tag form, identity, default-branch containment and metadata, builds the ZIP once, verifies it, and leaves an unpublished draft holding only `ts-search-suggest-X.Y.Z.zip`. It downloads the asset again and compares the bytes. The digest and manifest are printed in the job log.
+It checks the metadata, builds the ZIP once and verifies it. The button then creates the tag. Either way the tag's identity and default-branch containment are checked, and the run leaves an unpublished draft holding only `ts-search-suggest-X.Y.Z.zip`. It downloads the asset again and compares the bytes. The digest and manifest are printed in the job log.
 
 Publishing the draft is a manual decision, and so is any Store distribution. Neither rebuilds the ZIP.
 
@@ -70,7 +72,7 @@ php bin/verify-zip.php dist/ts-search-suggest-X.Y.Z.zip
 ```
 
 ```bash
-bash tests/release/draft-release.test.sh
+for t in tests/release/*.test.sh; do bash "$t"; done
 ```
 
 ```bash
