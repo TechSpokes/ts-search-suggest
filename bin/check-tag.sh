@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Validates a release tag in a full checkout. Prints commit= and object= lines.
-# Usage: bin/check-tag.sh <tag> [default-branch-ref]
+# Validates a release tag in a full checkout. check-metadata.php checks its form. Prints commit= and object= lines.
+# Usage: bin/check-tag.sh <tag> <default-branch-ref>
 set -euo pipefail
 tag=$1
-base=${2:-refs/remotes/origin/master}
+base=$2
 die() { echo "$*" >&2; exit 1; }
-[[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || die "The tag must be vX.Y.Z."
 object=$(git rev-parse --verify --quiet "refs/tags/$tag") || die "No such tag: $tag"
 commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
 [[ $(git rev-parse HEAD) == "$commit" ]] || die "HEAD is not the tagged commit."

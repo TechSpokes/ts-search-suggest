@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
-# Checks that sites below either minimum refuse the package and stay up.
+# Checks that sites just below either minimum refuse the package and stay up.
+# The minimums come from the candidate's own header. Env: OLD_WP, OLD_PHP to override.
 # Usage: bin/rehearse-unsupported.sh <candidate.zip>
 set -euo pipefail
 dir=$(dirname "$0")
-# The old version must run on these sites, so take it from the 1.x line.
-previous=$(git -C "$dir/.." tag -l 'v1.*' --sort=-v:refname | head -1)
-export FROM_REF=${previous:-350ebe2e87653bdb585e8e072aaf6c3bee659c45}
-echo "-- old PHP"
-EXPECT=refused WP_IMAGE=wordpress:7.1-php8.2-apache CLI_IMAGE=wordpress:cli-php8.2 "$dir/rehearse-upgrade.sh" "$1"
-echo "-- old WordPress"
-EXPECT=refused WP_IMAGE=wordpress:7.0-php8.3-apache CLI_IMAGE=wordpress:cli-php8.3 "$dir/rehearse-upgrade.sh" "$1"
+header() { unzip -p "$candidate" ts-search-suggest/ts-search-suggest.php | sed -n "s/^ \* $1: *//p"; }
+below() { # 8.3 -> 8.2
+  local major=${1%%.*} minor=${1#*.}
+  minor=${minor%%.*}
+  ((minor > 0)) || { echo "Set OLD_WP or OLD_PHP: cannot work out the version before $1" >&2; return 1; }
+  echo "$major.$((minor - 1))"
+}
+candidate=$1
+wp=$(header 'Requires at least')
+php=$(header 'Requires PHP')
+old_wp=${OLD_WP:-$(below "$wp")}
+old_php=${OLD_PHP:-$(below "$php")}
+echo "-- PHP $old_php"
+EXPECT=refused WP_IMAGE=wordpress:$wp-php$old_php-apache CLI_IMAGE=wordpress:cli-php$old_php "$dir/rehearse-upgrade.sh" "$candidate"
+echo "-- WordPress $old_wp"
+EXPECT=refused WP_IMAGE=wordpress:$old_wp-php$php-apache CLI_IMAGE=wordpress:cli-php$php "$dir/rehearse-upgrade.sh" "$candidate"

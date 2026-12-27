@@ -10,7 +10,6 @@
 (function () {
     'use strict';
 
-    var MIN_CHARS = 3;
     var SUGGEST_TIMEOUT = 8000;
     var SELECT_TIMEOUT = 5000;
     var config = window.searchSuggest;
@@ -49,6 +48,7 @@
 
         if (!refreshing) {
             url = new URL(config.selectUrl, window.location.href);
+            // Written out because pages cached by older versions cannot supply it.
             url.searchParams.set('action', 'get_search_suggest_tokens');
             url.searchParams.set('_', Date.now());
 
@@ -230,7 +230,8 @@
             var query = input.value.trim();
             var mine = sequence;
 
-            if (query.length < MIN_CHARS) {
+            // Pages cached by older versions carry no minimum. The server applies it anyway.
+            if (query.length < (Number(config.minChars) || 1)) {
                 return;
             }
 

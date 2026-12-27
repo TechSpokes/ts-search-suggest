@@ -37,12 +37,13 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
           PUSHED_OBJECT: ${{ github.event.after }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           PUSH_CREATED: ${{ github.event.created }}
           PUSH_FORCED: ${{ github.event.forced }}
         run: |
           set -euo pipefail
           [[ "$PUSH_CREATED" == true && "$PUSH_FORCED" == false ]] || { echo "Only a new tag can be released."; exit 1; }
-          identity=$(bin/check-tag.sh "$RELEASE_TAG")
+          identity=$(bin/check-tag.sh "$RELEASE_TAG" "refs/remotes/origin/$DEFAULT_BRANCH")
           [[ "$identity" == *"object=$PUSHED_OBJECT" ]] || { echo "The tag differs from the pushed object."; exit 1; }
           echo "$identity" >> "$GITHUB_OUTPUT"
           php bin/check-metadata.php --tag="$RELEASE_TAG"

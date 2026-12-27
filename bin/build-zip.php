@@ -5,9 +5,6 @@
  */
 require __DIR__ . '/metadata.php';
 
-const INCLUDE_FILES = array( 'LICENSE', 'autoload.php', 'ts-search-suggest.php' );
-const INCLUDE_DIRS  = array( 'languages' => '/\.(mo|po|pot|json|l10n\.php)$/', 'resources' => '/\.(css|js)$/', 'src' => '/\.php$/' );
-
 $root    = dirname( __DIR__ );
 $out     = $argv[1] ?? "$root/dist";
 $version = plugin_metadata( $root )['version'];
